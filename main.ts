@@ -16,7 +16,7 @@ const mimeTypes: Record<string, string> = {
   txt: "text/plain; charset=utf-8",
 };
 
-Deno.serve({ hostname: "0.0.0.0", port }, async (request) => {
+export async function handleRequest(request: Request): Promise<Response> {
   const url = new URL(request.url);
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("Method Not Allowed", { status: 405 });
@@ -70,5 +70,9 @@ Deno.serve({ hostname: "0.0.0.0", port }, async (request) => {
     }
     return new Response("Not Found", { status: 404 });
   }
-});
-console.log(`Affirmation app listening on http://0.0.0.0:${port}`);
+}
+
+if (import.meta.main) {
+  Deno.serve({ hostname: "0.0.0.0", port }, handleRequest);
+  console.log(`Affirmation app listening on http://0.0.0.0:${port}`);
+}
