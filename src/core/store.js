@@ -30,6 +30,23 @@ export const state = {
   spellError: "",
   spellKey: "",
   spellListExpanded: false,
+  collections: {
+    items: [],
+    loaded: false,
+    loading: false,
+    error: "",
+    activeId: null,
+    active: null,
+    detailItems: [],
+    detailLoading: false,
+    detailError: "",
+    requestId: 0,
+    managerOpen: false,
+    editingId: null,
+    adminToken: "",
+    draftName: "",
+    draftDescription: "",
+  },
   browse: {
     mode: "root",
     categories: [],
@@ -118,6 +135,14 @@ export function addSelections(uids) {
     notify();
   }
   return added;
+}
+
+export function replaceSelection(uids) {
+  state.selectedUids = Array.isArray(uids)
+    ? [...new Set(uids.filter((value) => typeof value === "string" && value))]
+    : [];
+  persistSelection();
+  notify();
 }
 
 export function clearSelection() {
