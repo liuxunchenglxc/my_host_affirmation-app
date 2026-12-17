@@ -564,9 +564,16 @@ function renderCollectionManager() {
   tokenInput.value = collections.adminToken;
   tokenInput.addEventListener("input", () => {
     collections.adminToken = tokenInput.value;
-    updateCollectionAdminControls();
   });
-  panel.append(tokenLabel, tokenInput);
+  panel.append(
+    tokenLabel,
+    tokenInput,
+    button("text-button", "key-round", "使用 Token", () => {
+      collections.adminToken = tokenInput.value.trim();
+      collections.managerError = "";
+      notify();
+    }),
+  );
 
   if (collections.adminToken) {
     const nameLabel = element("label", "collection-field-label", "集合名称");
