@@ -1,4 +1,4 @@
-const API_ROOT = new URL("/afsp-api/", window.location.origin);
+const API_ROOT = new URL("/afsp-api/", globalThis.location.origin);
 
 export class ApiError extends Error {
   constructor(message, status = 0, detail = null) {
