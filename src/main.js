@@ -516,8 +516,9 @@ async function savePublicCollection() {
   collections.managerError = "";
   try {
     const payload = { name, description, uid_list: uidList };
+    const editedId = collections.editingId;
     if (editing) {
-      await api.updateCollection(collections.editingId, payload, collections.adminToken);
+      await api.updateCollection(editedId, payload, collections.adminToken);
       showToast("集合已更新");
     } else {
       await api.createCollection(payload, collections.adminToken);
@@ -525,6 +526,7 @@ async function savePublicCollection() {
     }
     resetCollectionEditor();
     await loadCollections(true);
+    if (editing && editedId) await openCollection(editedId);
   } catch (error) {
     collections.managerError = error.message || "保存集合失败。";
     notify();
