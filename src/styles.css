@@ -268,6 +268,59 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   .sentence-card, .sentence-card.is-selectable { height: 138px; min-height: 138px; }
 }
 
+
+/* Public collections */
+.page-collections { max-width: 920px; margin: 0 auto; }
+.collection-manager,
+.collection-detail-panel,
+.collection-preview {
+  margin: 0 0 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface);
+}
+.collection-manager { display: flex; flex-direction: column; gap: 9px; }
+.collection-field-label { color: var(--text-soft); font-size: 11px; font-weight: 700; }
+.collection-field {
+  width: 100%;
+  min-height: 39px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.collection-field:focus { outline: 2px solid rgba(66,109,88,.22); border-color: var(--accent); }
+.collection-description { min-height: 66px; resize: vertical; }
+.collection-manager-hint { margin: 0; color: var(--text-faint); font-size: 11px; line-height: 1.6; }
+.collection-manager-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
+.collection-manager-error { margin: 0; color: var(--danger); font-size: 12px; }
+.collection-card-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.collection-card { min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 15px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
+.collection-card-copy { min-width: 0; }
+.collection-card-title { margin: 0 0 6px; color: var(--text); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.collection-card-description { margin: 0 0 9px; color: var(--text-soft); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.collection-card-count { color: var(--text-faint); font-size: 10px; }
+.collection-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.collection-detail-panel { margin-top: 12px; }
+.collection-detail-title { margin: 0 0 6px; color: var(--text); font-size: 18px; }
+.collection-detail-description { margin: 0 0 8px; color: var(--text-soft); font-size: 12px; line-height: 1.65; }
+.collection-preview { margin-top: 15px; }
+.collection-sentence-list { display: flex; flex-direction: column; }
+.collection-sentence-row { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.collection-sentence-row:last-child { border-bottom: 0; }
+.collection-sentence-row strong { display: block; margin-bottom: 4px; color: var(--text); font-size: 12px; }
+.collection-sentence-row p { margin: 0; color: var(--text-soft); font-size: 11px; line-height: 1.6; }
+
+@media (max-width: 600px) {
+  .collection-card-list { grid-template-columns: 1fr; gap: 8px; }
+  .collection-manager, .collection-detail-panel, .collection-preview { padding: 12px; }
+  .collection-card { padding: 12px; }
+}
+
 /* Dark theme: Deep Forest */
 @media (prefers-color-scheme: dark) {
   :root {
