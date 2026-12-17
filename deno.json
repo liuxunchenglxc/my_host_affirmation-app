@@ -2,6 +2,8 @@
   "tasks": {
     "build": "deno run --allow-read --allow-write --allow-run build.ts",
     "start": "deno run --allow-net --allow-read --allow-env main.ts",
-    "check": "deno check main.ts build.ts"
+    "check": "deno check main.ts build.ts main_test.ts",
+    "lint": "deno lint main.ts build.ts main_test.ts src/",
+    "test": "deno test --allow-read=dist main_test.ts"
   }
 }
