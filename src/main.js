@@ -5,6 +5,7 @@ import {
   clearSelection,
   notify,
   removeSelection,
+  replaceSelection,
   setLanguage,
   setView,
   setFocus,
@@ -23,7 +24,7 @@ let toastTimer = null;
 let renderedView = null;
 let swipeStart = null;
 let suppressClickUntil = 0;
-const TAB_ORDER = ["explore", "browse", "discover", "spell"];
+const TAB_ORDER = ["explore", "browse", "discover", "spell", "collections"];
 const BROWSE_BATCH_SIZE = 36;
 
 function shell() {
@@ -49,6 +50,7 @@ function shell() {
       <button type="button" class="tab-button" data-view="browse" aria-label="浏览" title="浏览"><i data-lucide="book-open"></i><span>浏览</span></button>
       <button type="button" class="tab-button" data-view="discover" aria-label="发现" title="发现"><i data-lucide="panels-top-left"></i><span>发现</span></button>
       <button type="button" class="tab-button" data-view="spell" aria-label="咒语" title="咒语"><i data-lucide="wand-sparkles"></i><span>咒语</span></button>
+      <button type="button" class="tab-button" data-view="collections" aria-label="集合" title="集合"><i data-lucide="library"></i><span>集合</span></button>
     </nav>
     <main class="main-scroll" id="main-scroll" aria-live="polite">
       <div class="page-content" id="page-content"></div>
@@ -425,6 +427,331 @@ function renderSpell() {
   return page;
 }
 
+
+async function loadCollections(force = false) {
+  const collections = state.collections;
+  if (collections.loading && !force) return;
+  collections.loading = true;
+  collections.error = "";
+  collections.loaded = false;
+  notify();
+  try {
+    collections.items = await api.getCollections();
+    collections.loaded = true;
+  } catch (error) {
+    collections.error = error.message || "集合列表加载失败。";
+  } finally {
+    collections.loading = false;
+    notify();
+  }
+}
+
+async function openCollection(collectionId) {
+  const collections = state.collections;
+  const requestId = ++collections.requestId;
+  collections.activeId = collectionId;
+  collections.active = null;
+  collections.detailItems = [];
+  collections.detailLoading = true;
+  collections.detailError = "";
+  notify();
+
+  try {
+    const record = await api.getCollection(collectionId);
+    if (requestId !== collections.requestId) return;
+    collections.active = record;
+    collections.detailItems = await api.getListByUidList(record.uid_list ?? [], state.lang);
+    if (requestId !== collections.requestId) return;
+  } catch (error) {
+    if (requestId !== collections.requestId) return;
+    collections.detailError = error.message || "集合内容加载失败。";
+  } finally {
+    if (requestId === collections.requestId) {
+      collections.detailLoading = false;
+      notify();
+    }
+  }
+}
+
+function beginCollectionEdit(item) {
+  state.collections.managerOpen = true;
+  openCollection(item.id).then(() => {
+    const active = state.collections.active;
+    if (!active || active.id !== item.id) return;
+    state.collections.editingId = active.id;
+    state.collections.draftName = active.name;
+    state.collections.draftDescription = active.description;
+    state.collections.draftUids = [...(active.uid_list ?? [])];
+    notify();
+  });
+}
+
+function resetCollectionEditor() {
+  const collections = state.collections;
+  collections.editingId = null;
+  collections.draftName = "";
+  collections.draftDescription = "";
+  collections.draftUids = [];
+  collections.managerError = "";
+}
+
+async function savePublicCollection() {
+  const collections = state.collections;
+  const name = collections.draftName.trim();
+  const description = collections.draftDescription.trim();
+  const editing = Boolean(collections.editingId);
+  const uidList = editing ? collections.draftUids : state.selectedUids;
+
+  if (!name) {
+    collections.managerError = "请填写集合名称。";
+    notify();
+    return;
+  }
+  if (!uidList.length) {
+    collections.managerError = "集合至少需要一条肯定句。";
+    notify();
+    return;
+  }
+
+  collections.managerError = "";
+  try {
+    const payload = { name, description, uid_list: uidList };
+    if (editing) {
+      await api.updateCollection(collections.editingId, payload, collections.adminToken);
+      showToast("集合已更新");
+    } else {
+      await api.createCollection(payload, collections.adminToken);
+      showToast("集合已创建");
+    }
+    resetCollectionEditor();
+    await loadCollections(true);
+  } catch (error) {
+    collections.managerError = error.message || "保存集合失败。";
+    notify();
+  }
+}
+
+async function deletePublicCollection(item) {
+  const collections = state.collections;
+  if (!collections.adminToken) return;
+  if (!confirm(`确定删除集合「${item.name}」吗？`)) return;
+  try {
+    await api.deleteCollection(item.id, collections.adminToken);
+    if (collections.activeId === item.id) {
+      collections.activeId = null;
+      collections.active = null;
+      collections.detailItems = [];
+    }
+    showToast("集合已删除");
+    await loadCollections(true);
+  } catch (error) {
+    collections.managerError = error.message || "删除集合失败。";
+    collections.managerOpen = true;
+    notify();
+  }
+}
+
+function renderCollectionManager() {
+  const collections = state.collections;
+  const panel = element("section", "collection-manager");
+  panel.append(element("div", "section-heading", "集合管理"));
+
+  const tokenLabel = element("label", "collection-field-label", "管理 Token");
+  const tokenInput = element("input", "collection-field");
+  tokenInput.type = "password";
+  tokenInput.autocomplete = "off";
+  tokenInput.placeholder = "输入管理 Token";
+  tokenInput.value = collections.adminToken;
+  tokenInput.addEventListener("input", () => {
+    collections.adminToken = tokenInput.value;
+    updateCollectionAdminControls();
+  });
+  panel.append(tokenLabel, tokenInput);
+
+  if (collections.adminToken) {
+    const nameLabel = element("label", "collection-field-label", "集合名称");
+    const nameInput = element("input", "collection-field");
+    nameInput.type = "text";
+    nameInput.maxLength = 120;
+    nameInput.placeholder = "例如：睡前放松";
+    nameInput.value = collections.draftName;
+    nameInput.addEventListener("input", () => {
+      collections.draftName = nameInput.value;
+    });
+
+    const descriptionLabel = element("label", "collection-field-label", "描述");
+    const descriptionInput = element("textarea", "collection-field collection-description");
+    descriptionInput.rows = 2;
+    descriptionInput.maxLength = 500;
+    descriptionInput.placeholder = "简单介绍这个集合";
+    descriptionInput.value = collections.draftDescription;
+    descriptionInput.addEventListener("input", () => {
+      collections.draftDescription = descriptionInput.value;
+    });
+    panel.append(nameLabel, nameInput, descriptionLabel, descriptionInput);
+
+    const count = collections.editingId
+      ? collections.draftUids.length
+      : state.selectedUids.length;
+    panel.append(element(
+      "p",
+      "collection-manager-hint",
+      collections.editingId
+        ? `当前编辑集合包含 ${count} 条肯定句。`
+        : `将当前已选的 ${count} 条肯定句保存为公开集合。`,
+    ));
+
+    if (collections.editingId) {
+      panel.append(button(
+        "text-button",
+        "refresh-cw",
+        "替换为当前已选内容",
+        () => {
+          collections.draftUids = [...state.selectedUids];
+          notify();
+        },
+      ));
+    }
+
+    const actions = element("div", "collection-manager-actions");
+    actions.append(button(
+      "primary-button",
+      "",
+      collections.editingId ? "保存修改" : "创建集合",
+      savePublicCollection,
+    ));
+    if (collections.editingId) {
+      actions.append(button("text-button", "", "取消编辑", () => {
+        resetCollectionEditor();
+        notify();
+      }));
+    }
+    panel.append(actions);
+  } else {
+    panel.append(element(
+      "p",
+      "collection-manager-hint",
+      "输入管理 Token 后即可创建、编辑或删除公开集合。",
+    ));
+  }
+
+  if (collections.managerError) {
+    panel.append(element("p", "collection-manager-error", collections.managerError));
+  }
+  return panel;
+}
+
+function renderCollections() {
+  const collections = state.collections;
+  const page = element("section", "page page-collections");
+  const actions = element("div", "spell-heading-actions");
+  actions.append(iconButton("refresh-cw", "刷新集合", "icon-action", () => loadCollections(true)));
+  actions.append(iconButton(
+    collections.managerOpen ? "x" : "settings",
+    collections.managerOpen ? "关闭管理" : "管理集合",
+    "icon-action",
+    () => {
+      collections.managerOpen = !collections.managerOpen;
+      notify();
+    },
+  ));
+  page.append(pageHeading("集合", "浏览公开肯定句集合，也可以管理自己的集合", actions));
+
+  if (collections.managerOpen) page.append(renderCollectionManager());
+
+  if (collections.activeId) {
+    const back = button("text-button", "arrow-left", "返回集合列表", () => {
+      collections.activeId = null;
+      collections.active = null;
+      collections.detailItems = [];
+      collections.detailError = "";
+      notify();
+    });
+    page.append(back);
+    if (collections.detailLoading) {
+      page.append(element("p", "muted-empty", "正在载入集合…"));
+    } else if (collections.detailError) {
+      page.append(errorState(collections.detailError, () => openCollection(collections.activeId)));
+    } else if (collections.active) {
+      const panel = element("section", "collection-detail-panel");
+      panel.append(
+        element("h2", "collection-detail-title", collections.active.name),
+        element("p", "collection-detail-description", collections.active.description || "暂无描述"),
+        element("p", "collection-manager-hint", `${collections.active.uid_count} 条肯定句`),
+      );
+
+      const detailActions = element("div", "collection-manager-actions");
+      detailActions.append(button("primary-button", "check", "导入并打开咒语", () => {
+        replaceSelection(collections.active.uid_list ?? []);
+        showToast("集合已导入");
+        navigate("spell");
+      }));
+      detailActions.append(button("text-button", "", "合并到当前选择", () => {
+        const added = addSelections(collections.active.uid_list ?? []);
+        showToast(`已合并，新增 ${added} 条`);
+        navigate("spell");
+      }));
+      panel.append(detailActions);
+      page.append(panel);
+
+      const preview = element("section", "collection-preview");
+      preview.append(element("div", "section-heading", "集合内容"));
+      const list = element("div", "collection-sentence-list");
+      collections.detailItems.slice(0, 12).forEach((record) => {
+        const row = element("div", "collection-sentence-row");
+        row.append(
+          element("strong", "", record.title),
+          element("p", "", record.core_sentence),
+        );
+        list.append(row);
+      });
+      preview.append(list);
+      if (collections.detailItems.length > 12) {
+        preview.append(element("p", "muted-empty", `另有 ${collections.detailItems.length - 12} 条未显示。`));
+      }
+      page.append(preview);
+    }
+  } else if (collections.loading && !collections.items.length) {
+    page.append(element("p", "muted-empty", "正在载入公开集合…"));
+  } else if (collections.error) {
+    page.append(errorState(collections.error, () => loadCollections(true)));
+  } else if (collections.items.length) {
+    const list = element("div", "collection-card-list");
+    collections.items.forEach((item) => {
+      const card = element("article", "collection-card");
+      const copy = element("div", "collection-card-copy");
+      copy.append(
+        element("h2", "collection-card-title", item.name),
+        element("p", "collection-card-description", item.description || "暂无描述"),
+        element("span", "collection-card-count", `${item.uid_count} 条肯定句`),
+      );
+      card.append(copy);
+      const actionsRow = element("div", "collection-card-actions");
+      actionsRow.append(button("text-button", "", "查看", () => openCollection(item.id)));
+      if (collections.adminToken) {
+        actionsRow.append(button("text-button", "", "编辑", () => beginCollectionEdit(item)));
+        actionsRow.append(button("text-button", "", "删除", () => deletePublicCollection(item)));
+      }
+      card.append(actionsRow);
+      list.append(card);
+    });
+    page.append(list);
+  } else if (!collections.loading) {
+    page.append(emptyState(
+      "library",
+      "还没有公开集合",
+      "输入管理 Token 后，可以把当前选择保存为公开集合。",
+      null,
+      null,
+    ));
+  }
+
+  if (collections.loading && collections.items.length > 0) {
+    page.append(element("div", "refresh-status", "正在更新集合列表…"));
+  }
+  return page;
+}
+
 function renderPage() {
   const content = app.querySelector("#page-content");
   if (!content) return;
@@ -435,6 +762,7 @@ function renderPage() {
   if (state.view === "browse") page = renderBrowse();
   else if (state.view === "discover") page = renderDiscover();
   else if (state.view === "spell") page = renderSpell();
+  else if (state.view === "collections") page = renderCollections();
   else page = renderExplore();
   content.replaceChildren(page);
   if (scroll) {
@@ -808,11 +1136,12 @@ async function reloadBrowse() {
 }
 
 function navigate(view) {
-  if (!["explore", "browse", "discover", "spell"].includes(view)) return;
+  if (!["explore", "browse", "discover", "spell", "collections"].includes(view)) return;
   if (state.view === view) {
     if (view === "explore") loadExplore(true);
     else if (view === "browse") reloadBrowse();
     else if (view === "spell") loadSpell(true);
+    else if (view === "collections") loadCollections(true);
     else if (view === "discover" && state.focusUid) loadDiscover(state.focusUid, true);
     return;
   }
@@ -823,8 +1152,10 @@ function navigate(view) {
     if (!state.browse.loaded) loadBrowseRoot();
   } else if (view === "discover") {
     if (state.focusUid) loadDiscover(state.focusUid);
-  } else {
+  } else if (view === "spell") {
     loadSpell();
+  } else {
+    if (!state.collections.loaded) loadCollections();
   }
 }
 
@@ -835,6 +1166,7 @@ function handleLanguage(lang) {
   else if (state.view === "discover" && state.focusUid) loadDiscover(state.focusUid, true);
   else if (state.view === "browse") reloadBrowse();
   else if (state.view === "spell") loadSpell(true);
+  else if (state.view === "collections" && state.collections.activeId) openCollection(state.collections.activeId);
 }
 
 async function copySpell() {
