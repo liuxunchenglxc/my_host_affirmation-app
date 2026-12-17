@@ -46,6 +46,7 @@ export const state = {
     adminToken: "",
     draftName: "",
     draftDescription: "",
+    draftUids: [],
   },
   browse: {
     mode: "root",
