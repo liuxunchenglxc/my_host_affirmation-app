@@ -656,7 +656,7 @@ function renderCollections() {
   const actions = element("div", "spell-heading-actions");
   actions.append(iconButton("refresh-cw", "刷新集合", "icon-action", () => loadCollections(true)));
   actions.append(iconButton(
-    collections.managerOpen ? "x" : "settings",
+    collections.managerOpen ? "x" : "sliders-horizontal",
     collections.managerOpen ? "关闭管理" : "管理集合",
     "icon-action",
     () => {
