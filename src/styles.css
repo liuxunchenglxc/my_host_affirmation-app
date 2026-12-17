@@ -161,7 +161,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .spell-panel-label { color: #a1aca2; font-size: 10px; font-weight: 800; letter-spacing: .2em; }
 .copy-button { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #e0e8df; border-radius: 10px; background: #fff; color: var(--accent); cursor: pointer; }
 .copy-button .icon { width: 16px; height: 16px; }
-.spell-output { margin: 0; color: #3f624a; font-family: inherit; font-size: 14px; line-height: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
+.spell-output { margin: 0; color: #3f624a; font-family: ui-monospace, "SFMono-Regular", "Cascadia Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", Consolas, monospace; font-size: 14px; line-height: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
 .spell-loading { display: flex; align-items: center; gap: 10px; padding: 35px 0; color: #829184; font-size: 12px; }
 .spell-loading .icon { animation: spin 1.1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
