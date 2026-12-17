@@ -42,6 +42,7 @@ export const state = {
     detailError: "",
     requestId: 0,
     managerOpen: false,
+    managerError: "",
     editingId: null,
     adminToken: "",
     draftName: "",
